@@ -80,7 +80,13 @@ node web/server.mjs          # 或 npm run web
 - 「GitHub」与「Star」和复制按钮并排；Star 数从 `web/config.json` 的 `githubRepo` 读取，仓库存在时显示。
 - 查询参数可分享：`/?q=广州塔&city=广州`。
 
-只监听 `127.0.0.1`，service_role key 不出服务端。
+默认只监听 `127.0.0.1`。公网托管时设置 `HOST=0.0.0.0` 和平台注入的 `PORT`，并必须设置 `PLACE_AOI_ACCESS_KEY`；页面右上角会出现「访问口令」输入框，口令只存当前标签页的 sessionStorage。完整的输入/输出清单见 [DEPLOY.txt](./DEPLOY.txt)。
+
+```bash
+HOST=0.0.0.0 PORT=10000 PLACE_AOI_ACCESS_KEY=<随机口令> node web/server.mjs
+```
+
+service_role key 不出服务端；没有口令时服务端拒绝绑定公网地址。
 
 ## 状态
 

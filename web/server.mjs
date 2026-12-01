@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /**
- * 本地可视化补库页：查一个地点 → 看边界 → 确认写入 Supabase。
+ * 可视化补库页：查一个地点 → 看边界 → 确认写入 Supabase。
  *
  *   node web/server.mjs [--port 8787]
  *
- * 只监听 127.0.0.1；service_role key 留在服务端，浏览器拿不到。
- * 没有新增依赖，Node ≥ 20.11 即可。
+ * 本地默认只监听 127.0.0.1；托管平台通过 HOST=0.0.0.0 + PORT 注入。
+ * 绑定非回环地址时必须设置 PLACE_AOI_ACCESS_KEY，否则拒绝启动。
+ * service_role key 只留在服务端，浏览器拿不到。
  */
 import http from 'node:http';
+import { timingSafeEqual } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,6 +67,23 @@ function loadEnvUpwards(start, depth = 5) {
 
 const env = loadEnvUpwards(process.cwd());
 const config = loadUserConfig();
+const ACCESS_KEY = String(env.PLACE_AOI_ACCESS_KEY || '').trim();
+const HOST = String(env.HOST || (process.env.PORT ? '0.0.0.0' : '127.0.0.1'));
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
+
+if (!LOOPBACK.has(HOST) && !ACCESS_KEY) {
+  console.error('拒绝启动：绑定公网地址时必须设置 PLACE_AOI_ACCESS_KEY。');
+  process.exit(1);
+}
+
+function authorized(req) {
+  if (!ACCESS_KEY) return true;
+  const given = req.headers['x-place-aoi-key'];
+  if (typeof given !== 'string' || !given) return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(ACCESS_KEY);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 function configFor(urlOverride = '') {
   return resolveSupabase(env, { url: urlOverride, config });
@@ -150,10 +169,20 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/health' && req.method === 'GET') {
+      if (!authorized(req)) {
+        return sendJson(res, 200, {
+          ok: false,
+          authRequired: true,
+          canWrite: false,
+          table: 'place_shapes',
+          message: '需要访问口令',
+        });
+      }
       const cfg = configFor();
       const probe = cfg.url && cfg.readKey ? await probeTable(cfg, fetch) : { ok: false, status: 0, text: '缺少配置' };
       return sendJson(res, 200, {
         ok: probe.ok,
+        authRequired: Boolean(ACCESS_KEY),
         url: cfg.url || null,
         canWrite: cfg.canWrite,
         table: 'place_shapes',
@@ -162,6 +191,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/preview' && req.method === 'POST') {
+      if (!authorized(req)) return sendJson(res, 401, { status: 'error', error: 'unauthorized', message: '需要访问口令' });
       const input = pickInput(await readBody(req));
       if (!input.query) return sendJson(res, 400, { status: 'error', message: '缺少地点名' });
       const cfg = configFor();
@@ -170,6 +200,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/insert' && req.method === 'POST') {
+      if (!authorized(req)) return sendJson(res, 401, { status: 'error', error: 'unauthorized', message: '需要访问口令' });
       const input = pickInput(await readBody(req));
       if (!input.query) return sendJson(res, 400, { status: 'error', message: '缺少地点名' });
       const cfg = configFor();
@@ -200,15 +231,17 @@ server.on('error', error => {
   if (error.code === 'EADDRINUSE' && attempts < 10) {
     attempts += 1;
     port += 1;
-    server.listen(port, '127.0.0.1');
+    server.listen(port, HOST);
     return;
   }
   console.error(error.message);
   process.exitCode = 1;
 });
 
-server.listen(port, '127.0.0.1', () => {
+server.listen(port, HOST, () => {
   const cfg = configFor();
-  console.log(`AOI 补库页：http://127.0.0.1:${port}`);
+  const shown = HOST === '0.0.0.0' ? `0.0.0.0:${port}` : `127.0.0.1:${port}`;
+  console.log(`AOI 补库页：http://${shown}`);
+  console.log(`访问口令：${ACCESS_KEY ? '已启用' : '未启用（仅本机）'}`);
   console.log(`Supabase：${cfg.url || '未配置 URL'}｜写权限：${cfg.canWrite ? '有' : '无'}｜表：place_shapes`);
 });

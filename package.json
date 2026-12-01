@@ -8,6 +8,7 @@
   },
   "scripts": {
     "check": "node --check scripts/place-aoi.mjs",
+    "start": "node web/server.mjs",
     "web": "node web/server.mjs",
     "test": "node --test tests/place-aoi.test.mjs"
   },

@@ -22,6 +22,8 @@ const els = {
   metaVersion: $('meta-version'),
   toast: $('toast'),
   qactions: document.querySelector('.qactions'),
+  keyWrap: $('key-wrap'),
+  accessKey: $('access-key'),
 };
 
 const state = {
@@ -32,6 +34,23 @@ const state = {
 };
 
 const TILE_HOSTS = ['webrd01', 'webrd02', 'webrd03', 'webrd04'];
+const KEY_STORAGE = 'place-aoi-key';
+
+function storedKey() {
+  try { return sessionStorage.getItem(KEY_STORAGE) || ''; } catch { return ''; }
+}
+
+function showKey(show) {
+  els.keyWrap.classList.toggle('hidden', !show);
+}
+
+function failKey(error) {
+  if (error?.code !== 'unauthorized') return false;
+  showKey(true);
+  els.accessKey.focus();
+  setStatus('err', '需要访问口令');
+  return true;
+}
 
 function projectAt(lng, lat, z) {
   const size = 256 * Math.pow(2, z);
@@ -176,8 +195,16 @@ function renderResult(result) {
 }
 
 async function requestJson(url, options) {
-  const response = await fetch(url, options);
+  const headers = new Headers(options?.headers || {});
+  const key = storedKey();
+  if (key) headers.set('x-place-aoi-key', key);
+  const response = await fetch(url, { ...options, headers });
   const body = await response.json().catch(() => ({}));
+  if (response.status === 401) {
+    const error = new Error(body.message || '需要访问口令');
+    error.code = 'unauthorized';
+    throw error;
+  }
   if (!response.ok) throw new Error(body.message || body.error || `HTTP ${response.status}`);
   return body;
 }
@@ -212,6 +239,7 @@ async function preview() {
     if (data.city) params.set('city', data.city);
     history.replaceState(null, '', `/?${params.toString()}`);
   } catch (error) {
+    if (failKey(error)) return;
     setStatus('err', `查询失败：${error.message}`);
   } finally {
     state.busy = false;
@@ -238,6 +266,10 @@ async function write() {
     });
     renderResult(saved);
   } catch (error) {
+    if (failKey(error)) {
+      setWrite('写入', 'ready', false);
+      return;
+    }
     setStatus('err', `写入失败：${error.message}`);
     setWrite('写入', 'ready', false);
   } finally {
@@ -248,6 +280,19 @@ async function write() {
 async function health() {
   try {
     const info = await requestJson('/api/health');
+    if (info.authRequired) {
+      showKey(true);
+      if (!storedKey()) {
+        els.conn.className = 'conn readonly';
+        els.conn.textContent = '需要访问口令';
+        return;
+      }
+      if (info.message === '需要访问口令') {
+        els.conn.className = 'conn err';
+        els.conn.textContent = '口令不正确';
+        return;
+      }
+    }
     if (!info.url) {
       els.conn.className = 'conn err';
       els.conn.textContent = '未配置 Supabase';
@@ -406,6 +451,21 @@ if (window.ResizeObserver) {
 
 els.copySkill.addEventListener('click', copySkill);
 
+function applyKey() {
+  const value = els.accessKey.value.trim();
+  try {
+    if (value) sessionStorage.setItem(KEY_STORAGE, value);
+    else sessionStorage.removeItem(KEY_STORAGE);
+  } catch { /* 无痕模式不保存，本次仍可用 */ }
+  health();
+}
+els.accessKey.addEventListener('change', applyKey);
+els.accessKey.addEventListener('keydown', event => {
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  applyKey();
+});
+
 const narrowQuery = window.matchMedia('(max-width: 1000px)');
 function placeStatus() {
   if (narrowQuery.matches) {
@@ -419,6 +479,7 @@ narrowQuery.addEventListener('change', placeStatus);
 
 health();
 loadMeta();
+els.accessKey.value = storedKey();
 els.query.focus();
 
 const initial = new URLSearchParams(location.search);

@@ -81,6 +81,21 @@ body {
 }
 .version:empty { display: none; }
 
+.key { display: flex; align-items: center; }
+.key input {
+  width: 112px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.35);
+  color: var(--ink);
+  font: 10px var(--mono);
+  outline: none;
+}
+.key input:focus { border-color: var(--pine); background: var(--paper); }
+.key input::placeholder { color: var(--muted); }
+
 .conn {
   display: inline-flex;
   align-items: center;
@@ -491,6 +506,9 @@ button.write.fail:disabled { opacity: 1; }
 
 @media (max-width: 680px) {
   .topbar { height: 44px; }
+  .brand { font-size: 15px; }
+  .brand span { display: none; }
+  .key input { width: 86px; }
   .masthead { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 0 8px; }
   .masthead h1 { font-size: 24px; }
   .masthead .actions { flex-wrap: wrap; }

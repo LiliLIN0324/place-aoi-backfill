@@ -1,0 +1,72 @@
+PLACE AOI 公网部署 · 输入 / 输出
+================================
+
+一、平台设置
+------------
+启动命令：node web/server.mjs
+健康检查：/api/health
+Node：>= 20.11（无第三方依赖）
+
+二、输入（环境变量）
+------------------
+HOST=0.0.0.0
+PORT=（由平台注入，不要写死）
+SUPABASE_URL=https://<project>.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=<service_role key>
+PLACE_AOI_ACCESS_KEY=<一串足够长的随机口令>
+
+说明：
+- 绑定 0.0.0.0 或任何非回环地址时，没有 PLACE_AOI_ACCESS_KEY 会拒绝启动。
+- SUPABASE_SERVICE_ROLE_KEY 只放在服务端，页面和浏览器都拿不到。
+- PLACE_AOI_ACCESS_KEY 由使用者在页面右上角输入，只存当前标签页的 sessionStorage。
+
+三、输出（启动与接口）
+--------------------
+启动成功日志：
+  AOI 补库页：http://0.0.0.0:<port>
+  访问口令：已启用
+  Supabase：https://<project>.supabase.co｜写权限：有｜表：place_shapes
+
+健康检查（不带口令）：
+  GET /api/health
+  200 {"ok":false,"authRequired":true,"canWrite":false,"table":"place_shapes","message":"需要访问口令"}
+
+健康检查（带口令）：
+  GET /api/health
+  x-place-aoi-key: <口令>
+  200 {"ok":true,"authRequired":true,"url":"https://<project>.supabase.co","canWrite":true,"table":"place_shapes","message":"已连接"}
+
+预览（不带口令）：
+  POST /api/preview
+  401 {"status":"error","error":"unauthorized","message":"需要访问口令"}
+
+预览（带口令）：
+  POST /api/preview
+  x-place-aoi-key: <口令>
+  Content-Type: application/json
+  {"query":"广州塔","city":"广州"}
+  200 {"status":"existing", ...} 或 {"status":"ready", ...}
+
+写入（带口令）：
+  POST /api/insert
+  x-place-aoi-key: <口令>
+  Content-Type: application/json
+  {"query":"广州塔","city":"广州"}
+  200 {"status":"inserted" | "existing" | ...}
+
+页面：
+  https://<domain>/?q=广州塔&city=广州
+
+四、验收顺序
+------------
+1. 打开首页，右上角出现「访问口令」输入框。
+2. 不填口令直接查询：状态显示「需要访问口令」，不会发起写库。
+3. 填入口令：右上角变为「SUPABASE 可写」。
+4. 查询一个已知地点，核对面积、顶点、范围。
+5. 点「写入」，回读通过后按钮变为「已写入」。
+
+五、注意
+--------
+- 这是共享口令，不是多用户鉴权；口令泄露后任何人都能写 place_shapes。
+- 公开前建议再加一层平台侧访问控制（Cloudflare Access、Render 私有服务或 IP 白名单）。
+- 不要把 service_role key 写进 web/config.json、README 或任何提交文件。
