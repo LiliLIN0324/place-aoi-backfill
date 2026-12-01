@@ -7,6 +7,13 @@ PLACE AOI 公网部署 · 输入 / 输出
 健康检查：/api/health
 Node：>= 20.11（无第三方依赖）
 
+Render Web Service：
+  Build Command: npm install
+  Start Command: node web/server.mjs
+  Health Check Path: /api/health
+  也可以直接用仓库里的 render.yaml 建 Blueprint；PLACE_AOI_ACCESS_KEY 会由 Render 生成，
+  生成后到服务的 Environment 页复制其值，填进页面右上角的「访问口令」。
+
 二、输入（环境变量）
 ------------------
 HOST=0.0.0.0

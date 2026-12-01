@@ -88,6 +88,10 @@ HOST=0.0.0.0 PORT=10000 PLACE_AOI_ACCESS_KEY=<随机口令> node web/server.mjs
 
 service_role key 不出服务端；没有口令时服务端拒绝绑定公网地址。
 
+Render 可用仓库里的 `render.yaml` 建 Blueprint，或手动建 Web Service：Build Command `npm install`，Start Command `node web/server.mjs`，Health Check `/api/health`。Supabase 两个变量填在 Environment，`PLACE_AOI_ACCESS_KEY` 由 Render 生成后复制到页面右上角。
+
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/LiliLIN0324/place-aoi-backfill)
+
 ## 状态
 
 | status | 含义 |

@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: place-aoi-backfill
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node web/server.mjs
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: PLACE_AOI_ACCESS_KEY
+        generateValue: true
