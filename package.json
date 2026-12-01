@@ -1,0 +1,24 @@
+{
+  "name": "place-aoi-backfill",
+  "version": "1.0.0",
+  "description": "Fetch a real Baidu AOI boundary for one place or address and insert it into Supabase place_shapes, insert-only and verified by read-back.",
+  "type": "module",
+  "bin": {
+    "place-aoi": "scripts/place-aoi.mjs"
+  },
+  "scripts": {
+    "check": "node --check scripts/place-aoi.mjs",
+    "web": "node web/server.mjs",
+    "test": "node --test tests/place-aoi.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.11"
+  },
+  "keywords": [
+    "baidu",
+    "aoi",
+    "supabase",
+    "geojson",
+    "place-shapes"
+  ]
+}
